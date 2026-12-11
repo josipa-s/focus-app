@@ -4,14 +4,14 @@
 
 - Single-package Vite + React 19 + TypeScript app (`focus-app`, npm, `"type": "module"`, package-lock.json). No monorepo, no tests, no formatter, no CI/pre-commit. `README.md` is unmodified Vite template boilerplate; trust config/code over it.
 - Fullscreen ambient-video app: YouTube IFrame background + floating "Still" frosted overlays (left Ambients drawer, draggable Timer/Todos/Notes widgets, bottom pill dock), UI state in a zustand store. Entry `src/main.tsx` → `src/App.tsx`. Tailwind CSS v4 via `@tailwindcss/vite` (`src/index.css`, `@import "tailwindcss"`). React Query `QueryClient` with `retry: false` in `src/main.tsx`.
-- Layout: `src/components/` (`background/YouTubeBackground.tsx`, `ui/Dock.tsx`, `ui/AmbientDrawer.tsx`, `ui/TimerWidget.tsx`, `todos/TodoWidget.tsx`, `notes/NotesWidget.tsx`, `WidgetLayoutProvider.tsx`), `src/hooks/`, `src/lib/`, `src/store/useAppStore.tsx`, `src/data/`, `src/types.tsx`, `supabase/migrations/`. Root `DESIGN.md` documents the "Still" design system pulled from the Stitch project (colors, type, spacing, radius, motion).
+- Layout: `src/components/` (`background/YouTubeBackground.tsx`, `ui/Dock.tsx`, `ui/AmbientDrawer.tsx`, `ui/TimerWidget.tsx`, `todos/TodoWidget.tsx`, `notes/NotesWidget.tsx`, `WidgetLayoutProvider.tsx`), `src/hooks/`, `src/lib/`, `src/store/useAppStore.tsx`, `src/types.tsx`, `src/globals.d.ts`, `supabase/migrations/`. Root `DESIGN.md` documents the "Still" design system pulled from the Stitch project (colors, type, spacing, radius, motion).
 
 ## Commands
 
 - `npm run dev` — Vite dev server. `npm run preview` — serve `dist`.
 - `npm run build` — `tsc -b && vite build`; typecheck and build are not separate. `npx tsc -b` typechecks only. `npm run lint` — `eslint .` (`dist` ignored). No test script; nothing to run.
 - `npm run skills:add` / `npm run skills:update` — install or refresh the vendorized Supabase agent skills in `.agents/skills/` (MIT, from `supabase/agent-skills`, installed at project scope so they are committed and shared with contributors and cloud agents). The pinned version is the `metadata.version` in each `SKILL.md` frontmatter, so review and commit the diff after updating.
-- **Baseline is not green** (verified): `npm run build` fails — `YT` type errors in `src/components/background/YouTubeBackground.tsx` and `src/lib/youtube.ts`; `src/data/ambients.tsx` uses `category` instead of `categoryId`. `npm run lint` fails — `react-hooks/exhaustive-deps` warning about `hostRef.current` in `YouTubeBackground`. Compare against this baseline; don't assume failures come from your change.
+- **Baseline is green** (verified): `npm run build` passes; the only noise is Vite's "chunks larger than 500 kB" warning for the single JS bundle. `npm run lint` reports exactly one warning — `react-hooks/exhaustive-deps` about `hostRef.current` in `YouTubeBackground` (copy the ref into a local inside the effect to silence it). Vercel runs `npm run build` as-is, so any type error blocks a deploy.
 
 ## Data / backend (Supabase)
 
@@ -20,7 +20,7 @@
 - `ensureSession()` (`src/lib/supabase.ts`): caches a promise, returns existing session else `supabase.auth.signInAnonymously()`, resets cache on failure. `src/hooks/useSession.ts` calls it in an effect; in `App` the returned session is passed to `TodoWidget` and `WidgetLayoutProvider` (the call itself triggers anonymous sign-in). Anonymous users are per browser, so their `user_settings` row does not follow them to another browser.
 - `public.user_settings` (`user_id uuid pk default auth.uid()`, `last_ambient_id`, `volume` default 50, `widget_layout jsonb` default `'{}'` with `check (jsonb_typeof(widget_layout) = 'object')`, `updated_at`) with owner-only RLS `own settings` (`to authenticated`, `(select auth.uid()) = user_id` in `using` and `with check`). `authenticated` holds `select, insert, update`; `anon` holds nothing. `user_favorites` mirrors it (`select, insert, delete`). Only `widget_layout` is used so far (`volume`/`last_ambient_id` are unused). A `set_updated_at()` trigger owns `updated_at` on `user_settings` and `todos`. There is no `supabase_migrations` history (schema was created through the dashboard/SQL editor) despite the SQL files in `supabase/migrations/`, so `supabase db push` would replay them onto an existing schema — apply SQL by hand or `migration repair` first.
 - Public-schema hardening applied 2026-12-11 (`supabase/migrations/20261211000000_harden_public_schema.sql`): `ambients`/`categories`/`channels` are `SELECT`-only for `anon`/`authenticated`; `EXECUTE` on `public.rls_auto_enable()` is revoked (verified the `ensure_rls` event trigger still auto-enables RLS on new tables); FK indexes plus `ambients_active_sort_idx` exist. Advisors still report `auth_allow_anonymous_sign_ins` (intended — the app signs in anonymously), `auth_leaked_password_protection` (no password auth) and `unused_index` for the new indexes (tables are tiny).
-- **Only YouTube ambients render**: `App` returns `null` if no ambient or `ambient.source.type !== 'youtube'`, even though `Ambient.source` allows `{type:'file'}`. `src/data/ambients.tsx` is unreferenced stale seed data (wrong `category` field, missing `categoryId`/`channel`) that currently fails typecheck.
+- **Only YouTube ambients render**: `App` returns `null` if no ambient or `ambient.source.type !== 'youtube'`, even though `Ambient.source` allows `{type:'file'}`.
 
 ## To-do widget
 
@@ -37,9 +37,9 @@
 
 ## TypeScript quirks
 
-- Project references: root `tsconfig.json` → `tsconfig.app.json` (`src`, `noEmit`, `types: ["vite/client"]`, `allowImportingTsExtensions`, `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParameters`, `erasableSyntaxOnly`, `noFallthroughCasesInSwitch`, `moduleResolution: bundler`, `jsx: react-jsx`, target es2023) and `tsconfig.node.json` (`vite.config.ts`, `nodenext`, `types: ["node"]`). `tsc -b` writes tsbuildinfo under `node_modules/.tmp`.
+- Project references: root `tsconfig.json` → `tsconfig.app.json` (`src`, `noEmit`, `types: ["vite/client", "youtube"]`, `allowImportingTsExtensions`, `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParameters`, `erasableSyntaxOnly`, `noFallthroughCasesInSwitch`, `moduleResolution: bundler`, `jsx: react-jsx`, target es2023) and `tsconfig.node.json` (`vite.config.ts`, `nodenext`, `types: ["node"]`). `tsc -b` writes tsbuildinfo under `node_modules/.tmp`.
 - `verbatimModuleSyntax`: type imports must use `import type`. `erasableSyntaxOnly`: no enums, namespaces, parameter properties. `noUnusedLocals`/`noUnusedParameters`. TS `~6.0`.
-- **`"types": ["vite/client"]` in app tsconfig disables automatic `@types/*` inclusion**: installed `@types/youtube@0.3.0` (global `YT` namespace) isn't loaded, so `YT`, `window.YT`, `window.onYouTubeIframeAPIReady` are untyped; `@types/node` applies only to `tsconfig.node.json`. `@types/youtube` does not augment `Window`. YouTube `YT` types/values (`YT.Player`, `YT.PlayerState.ENDED`) are currently unresolved.
+- **The `types` array in app tsconfig disables automatic `@types/*` inclusion**: it lists `vite/client` and `youtube` explicitly, so a new global `@types` package must be added there to be seen. `@types/youtube@0.3.0` declares the `YT` namespace (classes, enums, `Events`/`PlayerEvent` handlers) but does not augment `Window`; `src/globals.d.ts` adds optional `window.YT` and `window.onYouTubeIframeAPIReady`. `@types/node` applies only to `tsconfig.node.json`.
 
 ## App behavior (verified in code)
 
