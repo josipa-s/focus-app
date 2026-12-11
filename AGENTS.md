@@ -10,6 +10,7 @@
 
 - `npm run dev` — Vite dev server. `npm run preview` — serve `dist`.
 - `npm run build` — `tsc -b && vite build`; typecheck and build are not separate. `npx tsc -b` typechecks only. `npm run lint` — `eslint .` (`dist` ignored). No test script; nothing to run.
+- `npm run skills:add` / `npm run skills:update` — install or refresh the vendorized Supabase agent skills in `.agents/skills/` (MIT, from `supabase/agent-skills`, installed at project scope so they are committed and shared with contributors and cloud agents). The pinned version is the `metadata.version` in each `SKILL.md` frontmatter, so review and commit the diff after updating.
 - **Baseline is not green** (verified): `npm run build` fails — `YT` type errors in `src/components/background/YouTubeBackground.tsx` and `src/lib/youtube.ts`; `src/data/ambients.tsx` uses `category` instead of `categoryId`. `npm run lint` fails — `react-hooks/exhaustive-deps` warning about `hostRef.current` in `YouTubeBackground`. Compare against this baseline; don't assume failures come from your change.
 
 ## Data / backend (Supabase)

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "skills:add": "npx skills add supabase/agent-skills",
+    "skills:update": "npx skills update"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",
